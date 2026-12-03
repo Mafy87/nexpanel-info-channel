@@ -16,155 +16,247 @@
     textarea { min-height: 84px; resize: vertical; }
     .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(56,189,248,0.15); color: #38bdf8; }
+    /* Compact Dashboard Widget styles */
+    body.widget-mode { padding: 10px 14px; margin: 0; overflow-x: hidden; }
+    .w-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .w-input { width: 100%; box-sizing: border-box; margin-bottom: 7px !important; padding: 6px 9px !important; font-size: 13px !important; }
+    .w-textarea { width: 100%; box-sizing: border-box; min-height: 52px !important; max-height: 76px; resize: vertical; margin-bottom: 8px !important; padding: 6px 9px !important; font-size: 13px !important; }
+    .w-meta { color: #94a3b8; font-size: 11px; }
   </style>
 </head>
 <body>
-  <div class="row" style="justify-content:space-between; margin-bottom:14px;">
-    <div>
-      <h2 style="margin:0;">Info Channel &amp; TV Announcements</h2>
-      <div class="muted">Mesaj personalizat pe Canalul #1 + Ultimele 10 Filme &amp; 10 Episoade cu postere</div>
-    </div>
-    <span class="pill" id="status-pill">Se încarcă...</span>
-  </div>
-
-  <div class="grid2">
-    <div class="card">
-      <h3 style="margin-top:0;">Anunț activ pe TV</h3>
-      <form id="ann-form">
-        <label for="ann-title">Titlu anunț</label>
-        <input id="ann-title" type="text" placeholder="Ex: Noutăți OK Reborn" required />
-        <label for="ann-msg">Mesaj (apare pe Slide 1 pentru toți clienții)</label>
-        <textarea id="ann-msg" placeholder="Ex: Am adăugat 25 de filme noi 2026 și canale Sport FHD!" required></textarea>
-        <div class="row">
-          <button type="submit" id="save-btn">Publică anunțul</button>
-          <button type="button" id="refresh-btn">Reîmprospătează cache &amp; preview</button>
-          <span class="muted" id="save-msg"></span>
-        </div>
-      </form>
-    </div>
-
-    <div class="card">
-      <h3 style="margin-top:0;">URL Sursă Canal Info</h3>
-      <p class="muted" style="margin-top:0;">Folosește această adresă ca sursă pe Canalul #1 (pe Main server):</p>
-      <div class="codebox" id="stream-url">...</div>
-      <div class="row" style="margin-top:12px;">
-        <button type="button" id="copy-btn">Copiază URL</button>
-        <span class="muted" id="meta-info"></span>
-      </div>
-      <p class="muted" style="margin-top:12px; margin-bottom:0;">
-        • <b>Nativ din NexPanel v1.2.141+:</b> pune exact <code>module://info_channel/stream</code> ca sursă pe Canalul #1.<br/>
-        • Funcționează automat per client (TS, HLS, Load Balancers) fără modificări în engine și fără să se strice la update-uri!
-      </p>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-      <h3 style="margin:0;">Previzualizare live (cele 3 slide-uri TV)</h3>
-      <div class="row">
-        <input id="preview-user" type="text" placeholder="Username test (ex: mafy)" style="width:180px; margin:0;" />
-        <button type="button" id="preview-btn">Încarcă preview</button>
-      </div>
-    </div>
-    <div class="grid3">
-      <div>
-        <div class="muted" style="margin-bottom:6px;">Slide 1 — Informații Cont &amp; Anunț</div>
-        <img id="p1" class="preview-img" alt="Slide 1" />
-      </div>
-      <div>
-        <div class="muted" style="margin-bottom:6px;">Slide 2 — Ultimele 10 Filme</div>
-        <img id="p2" class="preview-img" alt="Slide 2" />
-      </div>
-      <div>
-        <div class="muted" style="margin-bottom:6px;">Slide 3 — Ultimele 10 Episoade</div>
-        <img id="p3" class="preview-img" alt="Slide 3" />
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h3 style="margin-top:0;">Istoric anunțuri</h3>
-    <table>
-      <thead><tr><th>Titlu</th><th>Mesaj</th><th>Autor</th><th>Data</th><th>Acțiune</th></tr></thead>
-      <tbody id="hist-body"></tbody>
-    </table>
-  </div>
+  <div id="app"></div>
 
 <script>
 const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const app = document.getElementById("app");
 
-async function loadPreviews() {
-  const u = encodeURIComponent(document.getElementById("preview-user").value.trim() || "mafy");
-  try {
-    const [r1, r2, r3] = await Promise.all([
-      NexPanel.api(`/preview/1?user=${u}`),
-      NexPanel.api("/preview/2"),
-      NexPanel.api("/preview/3")
-    ]);
-    if (r1 && r1.data_url) document.getElementById("p1").src = r1.data_url;
-    if (r2 && r2.data_url) document.getElementById("p2").src = r2.data_url;
-    if (r3 && r3.data_url) document.getElementById("p3").src = r3.data_url;
-  } catch (e) {
-    console.error("Preview error:", e);
-  }
-}
+async function renderWidget() {
+  document.body.classList.add("widget-mode");
+  app.innerHTML = `
+    <div class="w-top">
+      <span class="pill" id="w-status">Se încarcă...</span>
+      <span class="w-meta" id="w-meta"></span>
+    </div>
+    <form id="w-form">
+      <input id="w-title" class="w-input" type="text" placeholder="Titlu anunț TV..." required />
+      <textarea id="w-msg" class="w-textarea" placeholder="Mesaj afișat pe Slide 1 pentru toți clienții..." required></textarea>
+      <div class="row" style="justify-content:space-between;">
+        <div class="row" style="gap:6px;">
+          <button type="submit" id="w-save">Publică pe TV</button>
+          <button type="button" id="w-refresh">Refresh cache</button>
+        </div>
+        <span class="w-meta" id="w-feedback"></span>
+      </div>
+    </form>
+  `;
 
-async function loadState() {
-  const st = await NexPanel.api("/status");
-  document.getElementById("status-pill").textContent = `Activ • port ${st.port}`;
-  document.getElementById("stream-url").textContent = st.stream_url;
-  document.getElementById("meta-info").textContent = `Brand: ${st.brand_name} • ${st.slide_seconds}s / slide`;
-  if (st.announcement) {
-    document.getElementById("ann-title").value = st.announcement.title || "";
-    document.getElementById("ann-msg").value = st.announcement.message || "";
-  }
-  const rows = st.history || [];
-  document.getElementById("hist-body").innerHTML = rows.map((r) => `
-    <tr>
-      <td><b>${esc(r.title)}</b></td>
-      <td>${esc(r.message)}</td>
-      <td>${esc(r.author)}</td>
-      <td>${r.created_at ? new Date(r.created_at).toLocaleString() : ""}</td>
-      <td><button type="button" onclick="activateAnn(${r.id})">${r.active ? "Activ" : "Activează"}</button></td>
-    </tr>
-  `).join("");
-  loadPreviews();
-}
-
-window.activateAnn = async (id) => {
-  await NexPanel.api("/announcement/activate", { method: "POST", body: { id } });
-  await loadState();
-};
-
-document.getElementById("ann-form").onsubmit = async (e) => {
-  e.preventDefault();
-  const msgEl = document.getElementById("save-msg");
-  msgEl.textContent = "Se salvează...";
-  await NexPanel.api("/announcement", {
-    method: "POST",
-    body: {
-      title: document.getElementById("ann-title").value,
-      message: document.getElementById("ann-msg").value
+  async function loadWidget() {
+    try {
+      const st = await NexPanel.api("/status");
+      document.getElementById("w-status").textContent = `Activ • ${st.brand_name}`;
+      const evTxt = st.content_events > 0 ? `Auto-refresh: ${st.content_events}` : "Auto-refresh: activ";
+      document.getElementById("w-meta").textContent = evTxt;
+      if (st.announcement) {
+        document.getElementById("w-title").value = st.announcement.title || "";
+        document.getElementById("w-msg").value = st.announcement.message || "";
+      }
+    } catch (e) {
+      document.getElementById("w-status").textContent = "Eroare conectare";
     }
-  });
-  msgEl.textContent = "Publicat! Cache actualizat.";
-  await loadState();
-};
+  }
 
-document.getElementById("refresh-btn").onclick = async () => {
-  await NexPanel.api("/refresh", { method: "POST", body: {} });
-  loadPreviews();
-};
+  document.getElementById("w-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const fb = document.getElementById("w-feedback");
+    fb.textContent = "Se publică...";
+    try {
+      await NexPanel.api("/announcement", {
+        method: "POST",
+        body: {
+          title: document.getElementById("w-title").value,
+          message: document.getElementById("w-msg").value
+        }
+      });
+      fb.textContent = "Publicat pe TV!";
+      setTimeout(() => { fb.textContent = ""; }, 2500);
+    } catch (err) {
+      fb.textContent = "Eroare la salvare";
+    }
+  };
 
-document.getElementById("preview-btn").onclick = loadPreviews;
+  document.getElementById("w-refresh").onclick = async () => {
+    const fb = document.getElementById("w-feedback");
+    fb.textContent = "Se curăță cache...";
+    await NexPanel.api("/refresh", { method: "POST", body: {} });
+    fb.textContent = "Cache actualizat!";
+    setTimeout(() => { fb.textContent = ""; }, 2000);
+  };
 
-document.getElementById("copy-btn").onclick = () => {
-  navigator.clipboard.writeText(document.getElementById("stream-url").textContent);
-  document.getElementById("copy-btn").textContent = "Copiat!";
-  setTimeout(() => (document.getElementById("copy-btn").textContent = "Copiază URL"), 1500);
-};
+  loadWidget();
+}
 
-loadState();
+async function renderMain() {
+  document.body.classList.remove("widget-mode");
+  app.innerHTML = `
+    <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+      <div>
+        <h2 style="margin:0;">Info Channel &amp; TV Announcements</h2>
+        <div class="muted">Mesaj personalizat pe Canalul #1 + Ultimele 10 Filme &amp; 10 Episoade cu postere (auto-refresh la conținut nou)</div>
+      </div>
+      <span class="pill" id="status-pill">Se încarcă...</span>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3 style="margin-top:0;">Anunț activ pe TV</h3>
+        <form id="ann-form">
+          <label for="ann-title">Titlu anunț</label>
+          <input id="ann-title" type="text" placeholder="Ex: Noutăți OK Reborn" required />
+          <label for="ann-msg">Mesaj (apare pe Slide 1 pentru toți clienții)</label>
+          <textarea id="ann-msg" placeholder="Ex: Am adăugat 25 de filme noi 2026 și canale Sport FHD!" required></textarea>
+          <div class="row">
+            <button type="submit" id="save-btn">Publică anunțul</button>
+            <button type="button" id="refresh-btn">Reîmprospătează cache &amp; preview</button>
+            <span class="muted" id="save-msg"></span>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">URL Sursă Canal Info</h3>
+        <p class="muted" style="margin-top:0;">Folosește această adresă ca sursă pe Canalul #1 (pe Main server):</p>
+        <div class="codebox" id="stream-url">...</div>
+        <div class="row" style="margin-top:12px;">
+          <button type="button" id="copy-btn">Copiază URL</button>
+          <span class="muted" id="meta-info"></span>
+        </div>
+        <p class="muted" style="margin-top:12px; margin-bottom:0;">
+          • <b>Nativ NexPanel (API 2):</b> pune <code>module://info_channel/stream</code> ca sursă pe Canalul #1.<br/>
+          • <b>Auto-refresh:</b> la fiecare film sau episod nou adăugat, Slide 2 &amp; 3 se actualizează automat.
+        </p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <h3 style="margin:0;">Previzualizare live (cele 3 slide-uri TV)</h3>
+        <div class="row">
+          <input id="preview-user" type="text" placeholder="Username test (ex: mafy)" style="width:180px; margin:0;" />
+          <button type="button" id="preview-btn">Încarcă preview</button>
+        </div>
+      </div>
+      <div class="grid3">
+        <div>
+          <div class="muted" style="margin-bottom:6px;">Slide 1 — Informații Cont &amp; Anunț</div>
+          <img id="p1" class="preview-img" alt="Slide 1" />
+        </div>
+        <div>
+          <div class="muted" style="margin-bottom:6px;">Slide 2 — Ultimele 10 Filme</div>
+          <img id="p2" class="preview-img" alt="Slide 2" />
+        </div>
+        <div>
+          <div class="muted" style="margin-bottom:6px;">Slide 3 — Ultimele 10 Episoade</div>
+          <img id="p3" class="preview-img" alt="Slide 3" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Istoric anunțuri</h3>
+      <table>
+        <thead><tr><th>Titlu</th><th>Mesaj</th><th>Autor</th><th>Data</th><th>Acțiune</th></tr></thead>
+        <tbody id="hist-body"></tbody>
+      </table>
+    </div>
+  `;
+
+  async function loadPreviews() {
+    const u = encodeURIComponent(document.getElementById("preview-user").value.trim() || "mafy");
+    try {
+      const [r1, r2, r3] = await Promise.all([
+        NexPanel.api(`/preview/1?user=${u}`),
+        NexPanel.api("/preview/2"),
+        NexPanel.api("/preview/3")
+      ]);
+      if (r1 && r1.data_url) document.getElementById("p1").src = r1.data_url;
+      if (r2 && r2.data_url) document.getElementById("p2").src = r2.data_url;
+      if (r3 && r3.data_url) document.getElementById("p3").src = r3.data_url;
+    } catch (e) {
+      console.error("Preview error:", e);
+    }
+  }
+
+  async function loadState() {
+    const st = await NexPanel.api("/status");
+    const ev = st.content_events > 0 ? ` • ${st.content_events} auto-refresh` : "";
+    document.getElementById("status-pill").textContent = `Activ • port ${st.port}${ev}`;
+    document.getElementById("stream-url").textContent = st.stream_url;
+    document.getElementById("meta-info").textContent = `Brand: ${st.brand_name} • ${st.slide_seconds}s / slide`;
+    if (st.announcement) {
+      document.getElementById("ann-title").value = st.announcement.title || "";
+      document.getElementById("ann-msg").value = st.announcement.message || "";
+    }
+    const rows = st.history || [];
+    document.getElementById("hist-body").innerHTML = rows.map((r) => `
+      <tr>
+        <td><b>${esc(r.title)}</b></td>
+        <td>${esc(r.message)}</td>
+        <td>${esc(r.author)}</td>
+        <td>${r.created_at ? new Date(r.created_at).toLocaleString() : ""}</td>
+        <td><button type="button" onclick="activateAnn(${r.id})">${r.active ? "Activ" : "Activează"}</button></td>
+      </tr>
+    `).join("");
+    loadPreviews();
+  }
+
+  window.activateAnn = async (id) => {
+    await NexPanel.api("/announcement/activate", { method: "POST", body: { id } });
+    await loadState();
+  };
+
+  document.getElementById("ann-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const msgEl = document.getElementById("save-msg");
+    msgEl.textContent = "Se salvează...";
+    await NexPanel.api("/announcement", {
+      method: "POST",
+      body: {
+        title: document.getElementById("ann-title").value,
+        message: document.getElementById("ann-msg").value
+      }
+    });
+    msgEl.textContent = "Publicat! Cache actualizat.";
+    await loadState();
+  };
+
+  document.getElementById("refresh-btn").onclick = async () => {
+    await NexPanel.api("/refresh", { method: "POST", body: {} });
+    loadPreviews();
+  };
+
+  document.getElementById("preview-btn").onclick = loadPreviews;
+
+  document.getElementById("copy-btn").onclick = () => {
+    navigator.clipboard.writeText(document.getElementById("stream-url").textContent);
+    document.getElementById("copy-btn").textContent = "Copiat!";
+    setTimeout(() => (document.getElementById("copy-btn").textContent = "Copiază URL"), 1500);
+  };
+
+  loadState();
+}
+
+function route() {
+  const hash = (window.location.hash || "").split("?")[0];
+  if (hash === "#/widget" || hash === "#widget") {
+    renderWidget();
+  } else {
+    renderMain();
+  }
+}
+
+window.addEventListener("hashchange", route);
+route();
 </script>
 </body>
 </html>

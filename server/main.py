@@ -60,6 +60,7 @@ FPS = 25
 _lock = threading.Lock()
 _user_cache = {}
 _catalog_cache = {"ts": 0, "movies_png": None, "episodes_png": None}
+_stats = {"content_events": 0, "last_event_at": None}
 USER_CACHE_TTL = 120
 CATALOG_CACHE_TTL = 600
 
@@ -506,12 +507,17 @@ class Handler(BaseHTTPRequestHandler):
         qs = parse_qs(u.query)
 
         if u.path == "/status":
+            with _lock:
+                ev_count = _stats["content_events"]
+                last_ev = _stats["last_event_at"]
             self._send_json({
                 "ok": True,
                 "port": PORT,
                 "brand_name": BRAND_NAME,
                 "slide_seconds": SLIDE_SEC,
                 "stream_url": f"module://{MOD_ID}/stream",
+                "content_events": ev_count,
+                "last_event_at": last_ev,
                 "announcement": get_active_announcement(),
                 "history": get_announcement_history(),
             })
@@ -644,6 +650,17 @@ class Handler(BaseHTTPRequestHandler):
                 _catalog_cache["ts"] = 0
                 _catalog_cache["movies_png"] = None
                 _catalog_cache["episodes_png"] = None
+            self._send_json({"ok": True})
+            return
+
+        if u.path == "/events":
+            with _lock:
+                _user_cache.clear()
+                _catalog_cache["ts"] = 0
+                _catalog_cache["movies_png"] = None
+                _catalog_cache["episodes_png"] = None
+                _stats["content_events"] += 1
+                _stats["last_event_at"] = datetime.now(timezone.utc).isoformat()
             self._send_json({"ok": True})
             return
 

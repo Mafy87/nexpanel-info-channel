@@ -1,18 +1,25 @@
 {
   "id": "info_channel",
   "name": "OK Info Channel",
-  "version": "1.0.2",
-  "description": "Personalised Info Channel with custom TV announcements, account expiry card, and live 5x2 poster grids for Latest 10 Movies & Latest 10 Series Episodes.",
+  "version": "1.1.0",
+  "description": "Personalised Info Channel with custom TV announcements, Dashboard quick-publish widget, automatic catalog refresh on new content, account expiry card, and live 5x2 poster grids for Latest 10 Movies & Latest 10 Series Episodes.",
   "author": {
     "nickname": "Mafy87",
     "url": "https://github.com/Mafy87/nexpanel-info-channel"
   },
+  "requires": { "api": 2 },
   "service": {
     "command": ["python3", "server/main.py"]
   },
+  "events": ["content"],
   "menu": [
     { "label": "Info Channel", "path": "/" }
   ],
+  "ui": {
+    "widgets": [
+      { "label": "OK Info Channel — Anunț TV", "path": "/widget", "height": 230 }
+    ]
+  },
   "settings": [
     { "key": "brand_name", "label": "Brand name", "type": "text", "default": "OK Reborn" },
     { "key": "slide_seconds", "label": "Seconds per slide", "type": "number", "default": 8 },
