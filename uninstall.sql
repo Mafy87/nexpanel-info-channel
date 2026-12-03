@@ -1,0 +1,1 @@
+DROP SCHEMA IF EXISTS mod_info_channel CASCADE;

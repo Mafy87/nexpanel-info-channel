@@ -1,0 +1,22 @@
+{
+  "id": "info_channel",
+  "name": "OK Info Channel",
+  "version": "1.0.2",
+  "description": "Personalised Info Channel with custom TV announcements, account expiry card, and live 5x2 poster grids for Latest 10 Movies & Latest 10 Series Episodes.",
+  "author": {
+    "nickname": "Mafy87",
+    "url": "https://github.com/Mafy87/nexpanel-info-channel"
+  },
+  "service": {
+    "command": ["python3", "server/main.py"]
+  },
+  "menu": [
+    { "label": "Info Channel", "path": "/" }
+  ],
+  "settings": [
+    { "key": "brand_name", "label": "Brand name", "type": "text", "default": "OK Reborn" },
+    { "key": "slide_seconds", "label": "Seconds per slide", "type": "number", "default": 8 },
+    { "key": "show_movies", "label": "Show Latest 10 Movies slide", "type": "toggle", "default": true },
+    { "key": "show_episodes", "label": "Show Latest 10 Episodes slide", "type": "toggle", "default": true }
+  ]
+}
