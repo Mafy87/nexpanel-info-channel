@@ -16,7 +16,6 @@
     textarea { min-height: 84px; resize: vertical; }
     .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(56,189,248,0.15); color: #38bdf8; }
-    /* Compact Dashboard Widget styles */
     body.widget-mode { padding: 10px 14px; margin: 0; overflow-x: hidden; }
     .w-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
     .w-input { width: 100%; box-sizing: border-box; margin-bottom: 7px !important; padding: 6px 9px !important; font-size: 13px !important; }
@@ -31,45 +30,162 @@
 const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const app = document.getElementById("app");
 
+const UI = {
+  en: {
+    loading: "Loading...", active: "Active", port: "port", err: "Connection error",
+    autoOn: "Auto-refresh: active", autoN: "Auto-refresh",
+    wTitlePh: "TV Announcement title...", wMsgPh: "Message shown on Slide 1 for all viewers...",
+    publishTv: "Publish on TV", refreshCache: "Refresh cache",
+    publishing: "Publishing...", published: "Published on TV!", saveErr: "Save error",
+    clearing: "Clearing cache...", cleared: "Cache updated!",
+    hTitle: "Info Channel & TV Announcements",
+    hSub: "Personalised Info Channel + Latest 10 Movies & 10 Episodes poster grids (auto-refresh on new content)",
+    annCard: "Active TV Announcement", lblTitle: "Announcement title", lblMsg: "Message (shown on Slide 1 for all viewers)",
+    phTitle: "e.g. Service Updates", phMsg: "e.g. Added 25 new 2026 movies and FHD Sports channels!",
+    btnPublish: "Publish announcement", btnRefresh: "Refresh cache & preview",
+    saving: "Saving...", saved: "Published! Cache refreshed.",
+    urlCard: "Info Channel Source URL", urlDesc: "Use this URL as the stream source on your Info Channel:",
+    btnCopy: "Copy URL", copied: "Copied!",
+    urlTip1: "Native NexPanel (API 2): set module://info_channel/stream as the channel source.",
+    urlTip2: "Auto-refresh: whenever new movies or episodes are added, Slides 2 & 3 refresh automatically.",
+    prevTitle: "Live Preview (3 TV Slides)", prevPh: "Test username (e.g. demo)", btnPrev: "Load preview",
+    s1: "Slide 1 — Account Info & Announcement", s2: "Slide 2 — Latest 10 Movies", s3: "Slide 3 — Latest 10 Episodes",
+    histTitle: "Announcement History", thTitle: "Title", thMsg: "Message", thAuth: "Author", thDate: "Date", thAct: "Action",
+    btnActive: "Active", btnActivate: "Activate"
+  },
+  ro: {
+    loading: "Se încarcă...", active: "Activ", port: "port", err: "Eroare conectare",
+    autoOn: "Auto-refresh: activ", autoN: "Auto-refresh",
+    wTitlePh: "Titlu anunț TV...", wMsgPh: "Mesaj afișat pe Slide 1 pentru toți clienții...",
+    publishTv: "Publică pe TV", refreshCache: "Refresh cache",
+    publishing: "Se publică...", published: "Publicat pe TV!", saveErr: "Eroare la salvare",
+    clearing: "Se curăță cache...", cleared: "Cache actualizat!",
+    hTitle: "Info Channel & Anunțuri TV",
+    hSub: "Mesaj personalizat pe Canalul #1 + Ultimele 10 Filme & 10 Episoade cu postere (auto-refresh la conținut nou)",
+    annCard: "Anunț activ pe TV", lblTitle: "Titlu anunț", lblMsg: "Mesaj (apare pe Slide 1 pentru toți clienții)",
+    phTitle: "Ex: Noutăți OK Reborn", phMsg: "Ex: Am adăugat 25 de filme noi 2026 și canale Sport FHD!",
+    btnPublish: "Publică anunțul", btnRefresh: "Reîmprospătează cache & preview",
+    saving: "Se salvează...", saved: "Publicat! Cache actualizat.",
+    urlCard: "URL Sursă Canal Info", urlDesc: "Folosește această adresă ca sursă pe Canalul Info:",
+    btnCopy: "Copiază URL", copied: "Copiat!",
+    urlTip1: "Nativ NexPanel (API 2): pune module://info_channel/stream ca sursă pe canal.",
+    urlTip2: "Auto-refresh: la fiecare film sau episod nou adăugat, Slide 2 & 3 se actualizează automat.",
+    prevTitle: "Previzualizare live (cele 3 slide-uri TV)", prevPh: "Username test (ex: demo)", btnPrev: "Încarcă preview",
+    s1: "Slide 1 — Informații Cont & Anunț", s2: "Slide 2 — Ultimele 10 Filme", s3: "Slide 3 — Ultimele 10 Episoade",
+    histTitle: "Istoric anunțuri", thTitle: "Titlu", thMsg: "Mesaj", thAuth: "Autor", thDate: "Data", thAct: "Acțiune",
+    btnActive: "Activ", btnActivate: "Activează"
+  },
+  es: {
+    loading: "Cargando...", active: "Activo", port: "puerto", err: "Error de conexión",
+    autoOn: "Auto-refresh: activo", autoN: "Auto-refresh",
+    wTitlePh: "Título del anuncio TV...", wMsgPh: "Mensaje mostrado en Slide 1 para todos los clientes...",
+    publishTv: "Publicar en TV", refreshCache: "Actualizar caché",
+    publishing: "Publicando...", published: "¡Publicado en TV!", saveErr: "Error al guardar",
+    clearing: "Limpiando caché...", cleared: "¡Caché actualizado!",
+    hTitle: "Info Channel y Anuncios TV",
+    hSub: "Canal Info personalizado + Últimas 10 Películas y 10 Episodios con pósters",
+    annCard: "Anuncio activo en TV", lblTitle: "Título", lblMsg: "Mensaje (Slide 1 para todos los clientes)",
+    phTitle: "Ej: Novedades", phMsg: "Ej: ¡25 películas nuevas y canales FHD añadidos!",
+    btnPublish: "Publicar anuncio", btnRefresh: "Refrescar caché y vista previa",
+    saving: "Guardando...", saved: "¡Publicado! Caché actualizado.",
+    urlCard: "URL de origen del Canal Info", urlDesc: "Usa esta dirección como fuente del canal:",
+    btnCopy: "Copiar URL", copied: "¡Copiado!",
+    urlTip1: "Nativo NexPanel (API 2): usa module://info_channel/stream como fuente del canal.",
+    urlTip2: "Auto-refresh: al añadir películas o episodios nuevos, los Slides 2 y 3 se actualizan solos.",
+    prevTitle: "Vista previa en vivo (3 Slides TV)", prevPh: "Usuario prueba", btnPrev: "Cargar vista previa",
+    s1: "Slide 1 — Cuenta y Anuncio", s2: "Slide 2 — Últimas 10 Películas", s3: "Slide 3 — Últimos 10 Episodios",
+    histTitle: "Historial de anuncios", thTitle: "Título", thMsg: "Mensaje", thAuth: "Autor", thDate: "Fecha", thAct: "Acción",
+    btnActive: "Activo", btnActivate: "Activar"
+  },
+  de: {
+    loading: "Wird geladen...", active: "Aktiv", port: "Port", err: "Verbindungsfehler",
+    autoOn: "Auto-Refresh: aktiv", autoN: "Auto-Refresh",
+    wTitlePh: "TV-Ankündigung Titel...", wMsgPh: "Nachricht auf Slide 1 für alle Zuschauer...",
+    publishTv: "Auf TV veröffentlichen", refreshCache: "Cache leeren",
+    publishing: "Wird veröffentlicht...", published: "Auf TV veröffentlicht!", saveErr: "Fehler beim Speichern",
+    clearing: "Cache wird geleert...", cleared: "Cache aktualisiert!",
+    hTitle: "Info Channel & TV-Ankündigungen",
+    hSub: "Personalisierter Info-Kanal + Neueste 10 Filme & 10 Episoden mit Postern",
+    annCard: "Aktive TV-Ankündigung", lblTitle: "Titel", lblMsg: "Nachricht (auf Slide 1 für alle Zuschauer)",
+    phTitle: "z. B. Neuigkeiten", phMsg: "z. B. 25 neue Filme und FHD-Sportkanäle hinzugefügt!",
+    btnPublish: "Veröffentlichen", btnRefresh: "Cache & Vorschau aktualisieren",
+    saving: "Speichern...", saved: "Veröffentlicht! Cache aktualisiert.",
+    urlCard: "Info-Kanal Quell-URL", urlDesc: "Verwende diese URL als Stream-Quelle:",
+    btnCopy: "URL kopieren", copied: "Kopiert!",
+    urlTip1: "Nativ NexPanel (API 2): module://info_channel/stream als Quelle setzen.",
+    urlTip2: "Auto-Refresh: Bei neuen Filmen oder Episoden werden Slide 2 & 3 automatisch aktualisiert.",
+    prevTitle: "Live-Vorschau (3 TV-Slides)", prevPh: "Test-Benutzername", btnPrev: "Vorschau laden",
+    s1: "Slide 1 — Konto & Ankündigung", s2: "Slide 2 — Neueste 10 Filme", s3: "Slide 3 — Neueste 10 Episoden",
+    histTitle: "Ankündigungsverlauf", thTitle: "Titel", thMsg: "Nachricht", thAuth: "Autor", thDate: "Datum", thAct: "Aktion",
+    btnActive: "Aktiv", btnActivate: "Aktivieren"
+  },
+  fr: {
+    loading: "Chargement...", active: "Actif", port: "port", err: "Erreur de connexion",
+    autoOn: "Auto-refresh : actif", autoN: "Auto-refresh",
+    wTitlePh: "Titre de l'annonce TV...", wMsgPh: "Message affiché sur la Slide 1 pour tous les clients...",
+    publishTv: "Publier sur la TV", refreshCache: "Vider le cache",
+    publishing: "Publication...", published: "Publié sur la TV !", saveErr: "Erreur",
+    clearing: "Nettoyage...", cleared: "Cache mis à jour !",
+    hTitle: "Info Channel & Annonces TV",
+    hSub: "Chaîne Info personnalisée + 10 Derniers Films & 10 Épisodes avec affiches",
+    annCard: "Annonce TV active", lblTitle: "Titre", lblMsg: "Message (Slide 1 pour tous les clients)",
+    phTitle: "Ex : Nouveautés", phMsg: "Ex : 25 nouveaux films et chaînes Sport FHD ajoutés !",
+    btnPublish: "Publier l'annonce", btnRefresh: "Actualiser cache & aperçu",
+    saving: "Enregistrement...", saved: "Publié ! Cache actualisé.",
+    urlCard: "URL Source Chaîne Info", urlDesc: "Utilisez cette adresse comme source de la chaîne :",
+    btnCopy: "Copier l'URL", copied: "Copié !",
+    urlTip1: "Natif NexPanel (API 2) : utilisez module://info_channel/stream comme source.",
+    urlTip2: "Auto-refresh : dès qu'un film ou épisode est ajouté, les Slides 2 & 3 se mettent à jour.",
+    prevTitle: "Aperçu en direct (3 Slides TV)", prevPh: "Utilisateur test", btnPrev: "Charger l'aperçu",
+    s1: "Slide 1 — Compte & Annonce", s2: "Slide 2 — 10 Derniers Films", s3: "Slide 3 — 10 Derniers Épisodes",
+    histTitle: "Historique des annonces", thTitle: "Titre", thMsg: "Message", thAuth: "Auteur", thDate: "Date", thAct: "Action",
+    btnActive: "Actif", btnActivate: "Activer"
+  }
+};
+
+let T = UI.en;
+
 async function renderWidget() {
   document.body.classList.add("widget-mode");
+  let st = null;
+  try {
+    st = await NexPanel.api("/status");
+    if (st && st.language && UI[st.language]) T = UI[st.language];
+  } catch (e) {}
+
   app.innerHTML = `
     <div class="w-top">
-      <span class="pill" id="w-status">Se încarcă...</span>
+      <span class="pill" id="w-status">${esc(T.loading)}</span>
       <span class="w-meta" id="w-meta"></span>
     </div>
     <form id="w-form">
-      <input id="w-title" class="w-input" type="text" placeholder="Titlu anunț TV..." required />
-      <textarea id="w-msg" class="w-textarea" placeholder="Mesaj afișat pe Slide 1 pentru toți clienții..." required></textarea>
+      <input id="w-title" class="w-input" type="text" placeholder="${esc(T.wTitlePh)}" required />
+      <textarea id="w-msg" class="w-textarea" placeholder="${esc(T.wMsgPh)}" required></textarea>
       <div class="row" style="justify-content:space-between;">
         <div class="row" style="gap:6px;">
-          <button type="submit" id="w-save">Publică pe TV</button>
-          <button type="button" id="w-refresh">Refresh cache</button>
+          <button type="submit" id="w-save">${esc(T.publishTv)}</button>
+          <button type="button" id="w-refresh">${esc(T.refreshCache)}</button>
         </div>
         <span class="w-meta" id="w-feedback"></span>
       </div>
     </form>
   `;
 
-  async function loadWidget() {
-    try {
-      const st = await NexPanel.api("/status");
-      document.getElementById("w-status").textContent = `Activ • ${st.brand_name}`;
-      const evTxt = st.content_events > 0 ? `Auto-refresh: ${st.content_events}` : "Auto-refresh: activ";
-      document.getElementById("w-meta").textContent = evTxt;
-      if (st.announcement) {
-        document.getElementById("w-title").value = st.announcement.title || "";
-        document.getElementById("w-msg").value = st.announcement.message || "";
-      }
-    } catch (e) {
-      document.getElementById("w-status").textContent = "Eroare conectare";
+  if (st) {
+    document.getElementById("w-status").textContent = `${T.active} • ${st.brand_name}`;
+    document.getElementById("w-meta").textContent = st.content_events > 0 ? `${T.autoN}: ${st.content_events}` : T.autoOn;
+    if (st.announcement) {
+      document.getElementById("w-title").value = st.announcement.title || "";
+      document.getElementById("w-msg").value = st.announcement.message || "";
     }
+  } else {
+    document.getElementById("w-status").textContent = T.err;
   }
 
   document.getElementById("w-form").onsubmit = async (e) => {
     e.preventDefault();
     const fb = document.getElementById("w-feedback");
-    fb.textContent = "Se publică...";
+    fb.textContent = T.publishing;
     try {
       await NexPanel.api("/announcement", {
         method: "POST",
@@ -78,101 +194,105 @@ async function renderWidget() {
           message: document.getElementById("w-msg").value
         }
       });
-      fb.textContent = "Publicat pe TV!";
+      fb.textContent = T.published;
       setTimeout(() => { fb.textContent = ""; }, 2500);
     } catch (err) {
-      fb.textContent = "Eroare la salvare";
+      fb.textContent = T.saveErr;
     }
   };
 
   document.getElementById("w-refresh").onclick = async () => {
     const fb = document.getElementById("w-feedback");
-    fb.textContent = "Se curăță cache...";
+    fb.textContent = T.clearing;
     await NexPanel.api("/refresh", { method: "POST", body: {} });
-    fb.textContent = "Cache actualizat!";
+    fb.textContent = T.cleared;
     setTimeout(() => { fb.textContent = ""; }, 2000);
   };
-
-  loadWidget();
 }
 
 async function renderMain() {
   document.body.classList.remove("widget-mode");
+  let initial = null;
+  try {
+    initial = await NexPanel.api("/status");
+    if (initial && initial.language && UI[initial.language]) T = UI[initial.language];
+  } catch (e) {}
+
   app.innerHTML = `
     <div class="row" style="justify-content:space-between; margin-bottom:14px;">
       <div>
-        <h2 style="margin:0;">Info Channel &amp; TV Announcements</h2>
-        <div class="muted">Mesaj personalizat pe Canalul #1 + Ultimele 10 Filme &amp; 10 Episoade cu postere (auto-refresh la conținut nou)</div>
+        <h2 style="margin:0;">${esc(T.hTitle)}</h2>
+        <div class="muted">${esc(T.hSub)}</div>
       </div>
-      <span class="pill" id="status-pill">Se încarcă...</span>
+      <span class="pill" id="status-pill">${esc(T.loading)}</span>
     </div>
 
     <div class="grid2">
       <div class="card">
-        <h3 style="margin-top:0;">Anunț activ pe TV</h3>
+        <h3 style="margin-top:0;">${esc(T.annCard)}</h3>
         <form id="ann-form">
-          <label for="ann-title">Titlu anunț</label>
-          <input id="ann-title" type="text" placeholder="Ex: Noutăți OK Reborn" required />
-          <label for="ann-msg">Mesaj (apare pe Slide 1 pentru toți clienții)</label>
-          <textarea id="ann-msg" placeholder="Ex: Am adăugat 25 de filme noi 2026 și canale Sport FHD!" required></textarea>
+          <label for="ann-title">${esc(T.lblTitle)}</label>
+          <input id="ann-title" type="text" placeholder="${esc(T.phTitle)}" required />
+          <label for="ann-msg">${esc(T.lblMsg)}</label>
+          <textarea id="ann-msg" placeholder="${esc(T.phMsg)}" required></textarea>
           <div class="row">
-            <button type="submit" id="save-btn">Publică anunțul</button>
-            <button type="button" id="refresh-btn">Reîmprospătează cache &amp; preview</button>
+            <button type="submit" id="save-btn">${esc(T.btnPublish)}</button>
+            <button type="button" id="refresh-btn">${esc(T.btnRefresh)}</button>
             <span class="muted" id="save-msg"></span>
           </div>
         </form>
       </div>
 
       <div class="card">
-        <h3 style="margin-top:0;">URL Sursă Canal Info</h3>
-        <p class="muted" style="margin-top:0;">Folosește această adresă ca sursă pe Canalul #1 (pe Main server):</p>
+        <h3 style="margin-top:0;">${esc(T.urlCard)}</h3>
+        <p class="muted" style="margin-top:0;">${esc(T.urlDesc)}</p>
         <div class="codebox" id="stream-url">...</div>
         <div class="row" style="margin-top:12px;">
-          <button type="button" id="copy-btn">Copiază URL</button>
+          <button type="button" id="copy-btn">${esc(T.btnCopy)}</button>
           <span class="muted" id="meta-info"></span>
         </div>
         <p class="muted" style="margin-top:12px; margin-bottom:0;">
-          • <b>Nativ NexPanel (API 2):</b> pune <code>module://info_channel/stream</code> ca sursă pe Canalul #1.<br/>
-          • <b>Auto-refresh:</b> la fiecare film sau episod nou adăugat, Slide 2 &amp; 3 se actualizează automat.
+          • ${esc(T.urlTip1)}<br/>
+          • ${esc(T.urlTip2)}
         </p>
       </div>
     </div>
 
     <div class="card">
       <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-        <h3 style="margin:0;">Previzualizare live (cele 3 slide-uri TV)</h3>
+        <h3 style="margin:0;">${esc(T.prevTitle)}</h3>
         <div class="row">
-          <input id="preview-user" type="text" placeholder="Username test (ex: mafy)" style="width:180px; margin:0;" />
-          <button type="button" id="preview-btn">Încarcă preview</button>
+          <input id="preview-user" type="text" placeholder="${esc(T.prevPh)}" style="width:180px; margin:0;" />
+          <button type="button" id="preview-btn">${esc(T.btnPrev)}</button>
         </div>
       </div>
       <div class="grid3">
         <div>
-          <div class="muted" style="margin-bottom:6px;">Slide 1 — Informații Cont &amp; Anunț</div>
+          <div class="muted" style="margin-bottom:6px;">${esc(T.s1)}</div>
           <img id="p1" class="preview-img" alt="Slide 1" />
         </div>
         <div>
-          <div class="muted" style="margin-bottom:6px;">Slide 2 — Ultimele 10 Filme</div>
+          <div class="muted" style="margin-bottom:6px;">${esc(T.s2)}</div>
           <img id="p2" class="preview-img" alt="Slide 2" />
         </div>
         <div>
-          <div class="muted" style="margin-bottom:6px;">Slide 3 — Ultimele 10 Episoade</div>
+          <div class="muted" style="margin-bottom:6px;">${esc(T.s3)}</div>
           <img id="p3" class="preview-img" alt="Slide 3" />
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0;">Istoric anunțuri</h3>
+      <h3 style="margin-top:0;">${esc(T.histTitle)}</h3>
       <table>
-        <thead><tr><th>Titlu</th><th>Mesaj</th><th>Autor</th><th>Data</th><th>Acțiune</th></tr></thead>
+        <thead><tr><th>${esc(T.thTitle)}</th><th>${esc(T.thMsg)}</th><th>${esc(T.thAuth)}</th><th>${esc(T.thDate)}</th><th>${esc(T.thAct)}</th></tr></thead>
         <tbody id="hist-body"></tbody>
       </table>
     </div>
   `;
 
   async function loadPreviews() {
-    const u = encodeURIComponent(document.getElementById("preview-user").value.trim() || "mafy");
+    const u = encodeURIComponent(document.getElementById("preview-user").value.trim() || "demo");
     try {
       const [r1, r2, r3] = await Promise.all([
         NexPanel.api(`/preview/1?user=${u}`),
@@ -187,12 +307,11 @@ async function renderMain() {
     }
   }
 
-  async function loadState() {
-    const st = await NexPanel.api("/status");
+  function applyState(st) {
     const ev = st.content_events > 0 ? ` • ${st.content_events} auto-refresh` : "";
-    document.getElementById("status-pill").textContent = `Activ • port ${st.port}${ev}`;
+    document.getElementById("status-pill").textContent = `${T.active} • ${T.port} ${st.port}${ev}`;
     document.getElementById("stream-url").textContent = st.stream_url;
-    document.getElementById("meta-info").textContent = `Brand: ${st.brand_name} • ${st.slide_seconds}s / slide`;
+    document.getElementById("meta-info").textContent = `${st.brand_name} • ${(st.language || "en").toUpperCase()} • ${st.slide_seconds}s / slide`;
     if (st.announcement) {
       document.getElementById("ann-title").value = st.announcement.title || "";
       document.getElementById("ann-msg").value = st.announcement.message || "";
@@ -204,10 +323,15 @@ async function renderMain() {
         <td>${esc(r.message)}</td>
         <td>${esc(r.author)}</td>
         <td>${r.created_at ? new Date(r.created_at).toLocaleString() : ""}</td>
-        <td><button type="button" onclick="activateAnn(${r.id})">${r.active ? "Activ" : "Activează"}</button></td>
+        <td><button type="button" onclick="activateAnn(${r.id})">${r.active ? esc(T.btnActive) : esc(T.btnActivate)}</button></td>
       </tr>
     `).join("");
     loadPreviews();
+  }
+
+  async function loadState() {
+    const st = await NexPanel.api("/status");
+    applyState(st);
   }
 
   window.activateAnn = async (id) => {
@@ -218,7 +342,7 @@ async function renderMain() {
   document.getElementById("ann-form").onsubmit = async (e) => {
     e.preventDefault();
     const msgEl = document.getElementById("save-msg");
-    msgEl.textContent = "Se salvează...";
+    msgEl.textContent = T.saving;
     await NexPanel.api("/announcement", {
       method: "POST",
       body: {
@@ -226,7 +350,7 @@ async function renderMain() {
         message: document.getElementById("ann-msg").value
       }
     });
-    msgEl.textContent = "Publicat! Cache actualizat.";
+    msgEl.textContent = T.saved;
     await loadState();
   };
 
@@ -239,11 +363,12 @@ async function renderMain() {
 
   document.getElementById("copy-btn").onclick = () => {
     navigator.clipboard.writeText(document.getElementById("stream-url").textContent);
-    document.getElementById("copy-btn").textContent = "Copiat!";
-    setTimeout(() => (document.getElementById("copy-btn").textContent = "Copiază URL"), 1500);
+    document.getElementById("copy-btn").textContent = T.copied;
+    setTimeout(() => (document.getElementById("copy-btn").textContent = T.btnCopy), 1500);
   };
 
-  loadState();
+  if (initial) applyState(initial);
+  else loadState();
 }
 
 function route() {

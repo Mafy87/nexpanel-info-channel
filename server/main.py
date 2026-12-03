@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """
-NexPanel Official Module: OK Info Channel (id: info_channel)
+NexPanel Official Module: OK Info Channel (id: info_channel, v1.2.0)
 - Listens strictly on 127.0.0.1:$NP_MODULE_PORT (managed by NexPanel)
 - Reads DB via NexPanel Module SDK (/api/module_sdk/info_channel/sql) — no direct DB credentials needed
+- Multi-language support: en, ro, es, de, fr
+- Optional custom logo URL via module settings
 - Serves:
-    GET  /status                   -> current settings, active announcement, history, stream URL
+    GET  /status                   -> current settings, language, active announcement, history, stream URL
     POST /announcement             -> publish new TV announcement (clears user slide cache)
     POST /announcement/activate    -> re-activate an announcement from history
     POST /refresh                  -> clear slide & catalog cache
-    GET  /preview/1|2|3            -> PNG previews for the panel UI
-    GET  /stream?user=<username>   -> continuous infinite-loop MPEG-TS (PTS monotonic via ffmpeg -c copy)
+    POST /events                   -> NexPanel Module API 2 content events -> auto-clear catalog cache
+    GET  /preview/1|2|3            -> base64 JPEG previews for the panel UI
+    GET  /stream                   -> continuous infinite-loop MPEG-TS per viewer (x-np-viewer or ?user=)
 """
 
 import base64
@@ -40,10 +43,189 @@ try:
 except Exception:
     SETTINGS = {}
 
-BRAND_NAME = str(SETTINGS.get("brand_name") or "OK Reborn").strip()
+BRAND_NAME = str(SETTINGS.get("brand_name") or "NexPanel TV").strip()
+LANG = str(SETTINGS.get("language") or "en").strip().lower()[:2]
+LOGO_URL = str(SETTINGS.get("logo_url") or "").strip()
 SLIDE_SEC = max(4, min(30, int(SETTINGS.get("slide_seconds") or 8)))
 SHOW_MOVIES = bool(SETTINGS.get("show_movies", True))
 SHOW_EPISODES = bool(SETTINGS.get("show_episodes", True))
+
+I18N = {
+    "en": {
+        "welcome_title": "Welcome to {brand}!",
+        "welcome_msg": "Enjoy Live HD/FHD channels, latest movies and series updated daily.",
+        "acc_header": "ACCOUNT INFORMATION",
+        "acc_sub": "{brand}  •  Subscription details & live updates",
+        "unlimited": "Unlimited",
+        "no_expiry": "No expiration",
+        "st_active": "ACTIVE ACCOUNT",
+        "st_expired": "SUBSCRIPTION EXPIRED",
+        "st_expiring": "EXPIRING SOON",
+        "expired_lbl": "EXPIRED",
+        "days_left": "{n} days left",
+        "c_user": "USERNAME",
+        "c_user_sub": "Active IPTV line",
+        "c_exp": "EXPIRATION DATE",
+        "c_conn": "MAX CONNECTIONS",
+        "c_conn_val": "{n} device(s)",
+        "c_conn_sub": "Simultaneous streams allowed",
+        "ann_prefix": "ANNOUNCEMENT",
+        "ann_default_title": "{brand} Notice",
+        "ann_default_msg": "All services are operating normally.",
+        "foot_1": "Slide 1 / 3  •  Up next: Latest 10 Movies Added",
+        "m_title": "LATEST 10 MOVIES ADDED",
+        "m_sub": "Now available in the Movies (VOD) section",
+        "m_empty": "Movie catalog updated daily",
+        "m_new": "NEW",
+        "foot_2": "Slide 2 / 3  •  Up next: Latest 10 Series Episodes",
+        "e_title": "LATEST 10 EPISODES ADDED",
+        "e_sub": "Now available in the Series section",
+        "e_empty": "Series updated daily",
+        "e_meta": "Season {s} • Ep. {e}",
+        "foot_3": "Slide 3 / 3  •  Up next: Account Information",
+    },
+    "ro": {
+        "welcome_title": "Bine ați venit pe {brand}!",
+        "welcome_msg": "Canale Live HD/FHD, filme noi și seriale actualizate zilnic.",
+        "acc_header": "INFORMAȚII CONT  •  ACCOUNT INFO",
+        "acc_sub": "{brand}  •  Detalii abonament & noutăți în timp real",
+        "unlimited": "Nelimitat (Unlimited)",
+        "no_expiry": "Fără expirare",
+        "st_active": "CONT ACTIV  •  ACTIVE",
+        "st_expired": "ABONAMENT EXPIRAT  •  EXPIRED",
+        "st_expiring": "EXPIRĂ CURÂND  •  EXPIRING SOON",
+        "expired_lbl": "EXPIRAT",
+        "days_left": "Mai ai {n} zile",
+        "c_user": "UTILIZATOR  (USERNAME)",
+        "c_user_sub": "Linie activă IPTV",
+        "c_exp": "EXPIRARE  (EXPIRES)",
+        "c_conn": "CONEXIUNI  (MAX DEVICES)",
+        "c_conn_val": "{n} dispozitiv(e)",
+        "c_conn_sub": "Conexiuni simultane permise",
+        "ann_prefix": "ANUNȚ",
+        "ann_default_title": "Anunț {brand}",
+        "ann_default_msg": "Toate serviciile funcționează în parametri normali.",
+        "foot_1": "Slide 1 / 3  •  Urmează: Ultimele 10 Filme adăugate",
+        "m_title": "ULTIMELE 10 FILME ADĂUGATE",
+        "m_sub": "Latest 10 Movies Added  •  Disponibile acum în secțiunea VOD",
+        "m_empty": "Catalog filme actualizat zilnic",
+        "m_new": "NOU",
+        "foot_2": "Slide 2 / 3  •  Urmează: Ultimele 10 Episoade Seriale",
+        "e_title": "ULTIMELE 10 EPISOADE ADĂUGATE",
+        "e_sub": "Latest 10 Series Episodes Added  •  Disponibile în secțiunea Seriale",
+        "e_empty": "Seriale actualizate zilnic",
+        "e_meta": "Sezon {s} • Ep. {e}",
+        "foot_3": "Slide 3 / 3  •  Urmează: Informații Cont",
+    },
+    "es": {
+        "welcome_title": "¡Bienvenido a {brand}!",
+        "welcome_msg": "Disfruta de canales en vivo HD/FHD, películas y series actualizadas a diario.",
+        "acc_header": "INFORMACIÓN DE LA CUENTA",
+        "acc_sub": "{brand}  •  Detalles de suscripción y novedades en vivo",
+        "unlimited": "Ilimitado",
+        "no_expiry": "Sin vencimiento",
+        "st_active": "CUENTA ACTIVA",
+        "st_expired": "SUSCRIPCIÓN EXPIRADA",
+        "st_expiring": "EXPIRA PRONTO",
+        "expired_lbl": "EXPIRADO",
+        "days_left": "Quedan {n} días",
+        "c_user": "USUARIO",
+        "c_user_sub": "Línea IPTV activa",
+        "c_exp": "FECHA DE VENCIMIENTO",
+        "c_conn": "CONEXIONES MÁX.",
+        "c_conn_val": "{n} dispositivo(s)",
+        "c_conn_sub": "Conexiones simultáneas permitidas",
+        "ann_prefix": "ANUNCIO",
+        "ann_default_title": "Aviso {brand}",
+        "ann_default_msg": "Todos los servicios funcionan con normalidad.",
+        "foot_1": "Slide 1 / 3  •  Siguiente: Últimas 10 Películas",
+        "m_title": "ÚLTIMAS 10 PELÍCULAS AÑADIDAS",
+        "m_sub": "Disponibles ahora en la sección de Películas (VOD)",
+        "m_empty": "Catálogo actualizado a diario",
+        "m_new": "NUEVO",
+        "foot_2": "Slide 2 / 3  •  Siguiente: Últimos 10 Episodios",
+        "e_title": "ÚLTIMOS 10 EPISODIOS AÑADIDOS",
+        "e_sub": "Disponibles ahora en la sección de Series",
+        "e_empty": "Series actualizadas a diario",
+        "e_meta": "Temporada {s} • Ep. {e}",
+        "foot_3": "Slide 3 / 3  •  Siguiente: Información de la Cuenta",
+    },
+    "de": {
+        "welcome_title": "Willkommen bei {brand}!",
+        "welcome_msg": "Genießen Sie Live-HD/FHD-Kanäle, neue Filme und Serien täglich aktualisiert.",
+        "acc_header": "KONTOINFORMATIONEN",
+        "acc_sub": "{brand}  •  Abonnementdetails & aktuelle Neuigkeiten",
+        "unlimited": "Unbegrenzt",
+        "no_expiry": "Kein Ablaufdatum",
+        "st_active": "KONTO AKTIV",
+        "st_expired": "ABONNEMENT ABGELAUFEN",
+        "st_expiring": "LÄUFT BALD AB",
+        "expired_lbl": "ABGELAUFEN",
+        "days_left": "Noch {n} Tage",
+        "c_user": "BENUTZERNAME",
+        "c_user_sub": "Aktive IPTV-Linie",
+        "c_exp": "ABLAUFDATUM",
+        "c_conn": "MAX. VERBINDUNGEN",
+        "c_conn_val": "{n} Gerät(e)",
+        "c_conn_sub": "Gleichzeitige Streams erlaubt",
+        "ann_prefix": "ANKÜNDIGUNG",
+        "ann_default_title": "{brand} Hinweis",
+        "ann_default_msg": "Alle Dienste laufen einwandfrei.",
+        "foot_1": "Slide 1 / 3  •  Nächste: Neueste 10 Filme",
+        "m_title": "NEUESTE 10 FILME",
+        "m_sub": "Jetzt verfügbar im Bereich Filme (VOD)",
+        "m_empty": "Filmkatalog täglich aktualisiert",
+        "m_new": "NEU",
+        "foot_2": "Slide 2 / 3  •  Nächste: Neueste 10 Serien-Episoden",
+        "e_title": "NEUESTE 10 EPISODEN",
+        "e_sub": "Jetzt verfügbar im Bereich Serien",
+        "e_empty": "Serien täglich aktualisiert",
+        "e_meta": "Staffel {s} • Ep. {e}",
+        "foot_3": "Slide 3 / 3  •  Nächste: Kontoinformationen",
+    },
+    "fr": {
+        "welcome_title": "Bienvenue sur {brand} !",
+        "welcome_msg": "Profitez des chaînes Live HD/FHD, films récents et séries mis à jour chaque jour.",
+        "acc_header": "INFORMATIONS DU COMPTE",
+        "acc_sub": "{brand}  •  Détails de l'abonnement & actualités en direct",
+        "unlimited": "Illimité",
+        "no_expiry": "Sans expiration",
+        "st_active": "COMPTE ACTIF",
+        "st_expired": "ABONNEMENT EXPIRÉ",
+        "st_expiring": "EXPIRE BIENTÔT",
+        "expired_lbl": "EXPIRÉ",
+        "days_left": "{n} jours restants",
+        "c_user": "UTILISATEUR",
+        "c_user_sub": "Ligne IPTV active",
+        "c_exp": "DATE D'EXPIRATION",
+        "c_conn": "CONNEXIONS MAX",
+        "c_conn_val": "{n} appareil(s)",
+        "c_conn_sub": "Flux simultanés autorisés",
+        "ann_prefix": "ANNONCE",
+        "ann_default_title": "Annonce {brand}",
+        "ann_default_msg": "Tous les services fonctionnent normalement.",
+        "foot_1": "Slide 1 / 3  •  À suivre : 10 Derniers Films",
+        "m_title": "10 DERNIERS FILMS AJOUTÉS",
+        "m_sub": "Disponibles maintenant dans la section Films (VOD)",
+        "m_empty": "Catalogue mis à jour chaque jour",
+        "m_new": "NOUVEAU",
+        "foot_2": "Slide 2 / 3  •  À suivre : 10 Derniers Épisodes",
+        "e_title": "10 DERNIERS ÉPISODES AJOUTÉS",
+        "e_sub": "Disponibles maintenant dans la section Séries",
+        "e_empty": "Séries mises à jour chaque jour",
+        "e_meta": "Saison {s} • Ép. {e}",
+        "foot_3": "Slide 3 / 3  •  À suivre : Informations du Compte",
+    },
+}
+
+if LANG not in I18N:
+    LANG = "en"
+
+
+def tr(key, **kw):
+    s = I18N[LANG].get(key) or I18N["en"].get(key, key)
+    return s.format(**kw) if kw else s
+
 
 FFMPEG = shutil.which("ffmpeg") or "/usr/local/bin/ffmpeg"
 CACHE_ROOT = os.path.join(tempfile.gettempdir(), "np_mod_info_channel")
@@ -105,7 +287,7 @@ def get_active_announcement():
             return rows[0]
     except Exception:
         pass
-    return {"id": 0, "title": f"Bine ați venit pe {BRAND_NAME}!", "message": "Canale Live HD/FHD, filme noi și seriale actualizate zilnic.", "author": "system"}
+    return {"id": 0, "title": tr("welcome_title", brand=BRAND_NAME), "message": tr("welcome_msg"), "author": "system"}
 
 
 def get_announcement_history():
@@ -117,9 +299,26 @@ def get_announcement_history():
 
 
 def load_logo():
+    if LOGO_URL and LOGO_URL.startswith(("http://", "https://")):
+        os.makedirs(POSTER_CACHE_DIR, exist_ok=True)
+        h = hashlib.sha1(LOGO_URL.encode("utf-8", errors="ignore")).hexdigest()
+        cache_p = os.path.join(POSTER_CACHE_DIR, f"logo_{h}.png")
+        try:
+            if not os.path.isfile(cache_p):
+                req = urllib.request.Request(LOGO_URL, headers={"User-Agent": "NexPanel-InfoChannel/1.2"})
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    raw = r.read(3 * 1024 * 1024)
+                im = Image.open(io.BytesIO(raw)).convert("RGBA")
+                im.thumbnail((140, 88), Image.LANCZOS)
+                im.save(cache_p, format="PNG")
+            return Image.open(cache_p).convert("RGBA")
+        except Exception:
+            pass
     if os.path.isfile(LOGO_PATH):
         try:
-            return Image.open(LOGO_PATH).convert("RGBA")
+            im = Image.open(LOGO_PATH).convert("RGBA")
+            im.thumbnail((140, 88), Image.LANCZOS)
+            return im
         except Exception:
             pass
     return None
@@ -143,7 +342,7 @@ def fetch_poster_image(poster_url, tw, th):
             pass
 
     try:
-        req = urllib.request.Request(poster_url, headers={"User-Agent": "NexPanel-InfoChannel/1.0"})
+        req = urllib.request.Request(poster_url, headers={"User-Agent": "NexPanel-InfoChannel/1.2"})
         with urllib.request.urlopen(req, timeout=4) as r:
             raw = r.read(2 * 1024 * 1024)
         im = Image.open(io.BytesIO(raw)).convert("RGB")
@@ -225,24 +424,24 @@ def render_account_png(username):
     exp = info["expires_at"]
 
     if exp is None:
-        exp_str = "Nelimitat (Unlimited)"
-        days_str = "Fără expirare"
-        status_txt = "CONT ACTIV  •  ACTIVE"
+        exp_str = tr("unlimited")
+        days_str = tr("no_expiry")
+        status_txt = tr("st_active")
         accent = (56, 189, 248)
     else:
         delta = (exp - now).days
         exp_str = exp.strftime("%d.%m.%Y  (%H:%M)")
         if delta < 0:
-            days_str = "EXPIRAT"
-            status_txt = "ABONAMENT EXPIRAT  •  EXPIRED"
+            days_str = tr("expired_lbl")
+            status_txt = tr("st_expired")
             accent = (239, 68, 68)
         elif delta <= 7:
-            days_str = f"Mai ai {delta} zile"
-            status_txt = "EXPIRĂ CURÂND  •  EXPIRING SOON"
+            days_str = tr("days_left", n=delta)
+            status_txt = tr("st_expiring")
             accent = (250, 204, 21)
         else:
-            days_str = f"Mai ai {delta} zile"
-            status_txt = "CONT ACTIV  •  ACTIVE"
+            days_str = tr("days_left", n=delta)
+            status_txt = tr("st_active")
             accent = (56, 189, 248)
 
     base = make_base(accent)
@@ -258,8 +457,8 @@ def render_account_png(username):
     f_ann_m = ImageFont.truetype(FONT_REG, 19)
     f_foot = ImageFont.truetype(FONT_REG, 16)
 
-    d.text((236, 66), "INFORMAȚII CONT  •  ACCOUNT INFO", font=f_h1, fill=(248, 250, 252, 255))
-    d.text((236, 114), f"{BRAND_NAME}  •  Detalii abonament & noutăți în timp real", font=f_sub, fill=(148, 163, 184, 230))
+    d.text((236, 66), tr("acc_header"), font=f_h1, fill=(248, 250, 252, 255))
+    d.text((236, 114), tr("acc_sub", brand=BRAND_NAME), font=f_sub, fill=(148, 163, 184, 230))
 
     bb = d.textbbox((0, 0), status_txt, font=f_badge)
     bw, bh = bb[2] - bb[0], bb[3] - bb[1]
@@ -270,9 +469,9 @@ def render_account_png(username):
     d.text((bx0 + 17, by0 + 9), status_txt, font=f_badge, fill=(*accent, 255))
 
     cards = [
-        ("UTILIZATOR  (USERNAME)", info["username"], "Linie activă IPTV"),
-        ("EXPIRARE  (EXPIRES)", exp_str, days_str),
-        ("CONEXIUNI  (MAX DEVICES)", f"{info['max_connections']} dispozitiv(e)", "Conexiuni simultane permise"),
+        (tr("c_user"), info["username"], tr("c_user_sub")),
+        (tr("c_exp"), exp_str, days_str),
+        (tr("c_conn"), tr("c_conn_val", n=info["max_connections"]), tr("c_conn_sub")),
     ]
     cw, ch = 356, 158
     gap = 28
@@ -288,9 +487,9 @@ def render_account_png(username):
 
     ay0, ay1 = 388, 596
     d.rounded_rectangle([start_x, ay0, W - start_x, ay1], radius=18, fill=(*accent, 26), outline=(*accent, 130), width=2)
-    ann_title = (ann.get("title") or f"Anunț {BRAND_NAME}").strip()
-    ann_msg = (ann.get("message") or "Toate serviciile funcționează în parametri normali.").strip()
-    d.text((start_x + 26, ay0 + 24), f"ANUNȚ  •  {ann_title}", font=f_ann_t, fill=(*accent, 255))
+    ann_title = (ann.get("title") or tr("ann_default_title", brand=BRAND_NAME)).strip()
+    ann_msg = (ann.get("message") or tr("ann_default_msg")).strip()
+    d.text((start_x + 26, ay0 + 24), f"{tr('ann_prefix')}  •  {ann_title}", font=f_ann_t, fill=(*accent, 255))
     words = ann_msg.split()
     lines, cur = [], ""
     for w_tok in words:
@@ -305,14 +504,14 @@ def render_account_png(username):
     for li, ln in enumerate(lines[:3]):
         d.text((start_x + 26, ay0 + 68 + li * 34), ln, font=f_ann_m, fill=(226, 232, 240, 245))
 
-    d.text((start_x, H - 72), "Slide 1 / 3  •  Urmează: Ultimele 10 Filme adăugate", font=f_foot, fill=(148, 163, 184, 210))
+    d.text((start_x, H - 72), tr("foot_1"), font=f_foot, fill=(148, 163, 184, 210))
     now_str = datetime.now().strftime("%d.%m.%Y  %H:%M")
     d.text((W - start_x - 160, H - 72), now_str, font=f_foot, fill=(148, 163, 184, 210))
 
     return Image.alpha_composite(base, ov).convert("RGB")
 
 
-def render_poster_grid_png(title_ro, title_en, items, accent, slide_label):
+def render_poster_grid_png(title_main, title_sub, items, accent, slide_label):
     base = make_base(accent)
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
@@ -324,8 +523,8 @@ def render_poster_grid_png(title_ro, title_en, items, accent, slide_label):
     f_meta = ImageFont.truetype(FONT_REG, 12)
     f_foot = ImageFont.truetype(FONT_REG, 15)
 
-    d.text((236, 62), title_ro, font=f_h1, fill=(248, 250, 252, 255))
-    d.text((236, 106), title_en, font=f_sub, fill=(148, 163, 184, 230))
+    d.text((236, 62), title_main, font=f_h1, fill=(248, 250, 252, 255))
+    d.text((236, 106), title_sub, font=f_sub, fill=(148, 163, 184, 230))
 
     cols = 5
     card_w, card_h, poster_h = 208, 228, 172
@@ -387,11 +586,11 @@ def get_catalog_pngs():
         """)
         for r in (res_m.get("rows") or []):
             yr, rat, cat = r.get("year"), r.get("rating"), r.get("cat") or ""
-            badge = f"★ {rat}" if rat else (str(yr) if yr else "NOU")
+            badge = f"★ {rat}" if rat else (str(yr) if yr else tr("m_new"))
             parts = []
             if yr: parts.append(str(yr))
             if cat: parts.append(cat.replace("===", "").strip())
-            movies_items.append((r.get("name") or "Film", badge, " • ".join(parts) or "VOD", r.get("poster") or ""))
+            movies_items.append((r.get("name") or "Movie", badge, " • ".join(parts) or "VOD", r.get("poster") or ""))
 
         res_e = sdk_sql("""
             SELECT s.name AS sname, e.season, e.episode, COALESCE(e.title, '') AS etitle, COALESCE(s.poster, '') AS poster
@@ -404,27 +603,21 @@ def get_catalog_pngs():
         for r in (res_e.get("rows") or []):
             sea, ep = int(r.get("season") or 1), int(r.get("episode") or 1)
             code = f"S{sea:02d}E{ep:02d}"
-            meta = r.get("etitle") or f"Sezon {sea} • Ep. {ep}"
-            ep_items.append((r.get("sname") or "Serial", code, meta, r.get("poster") or ""))
+            meta = r.get("etitle") or tr("e_meta", s=sea, e=ep)
+            ep_items.append((r.get("sname") or "Series", code, meta, r.get("poster") or ""))
     except Exception:
         pass
 
     if not movies_items:
-        movies_items = [("Catalog filme actualizat zilnic", "VOD", BRAND_NAME, "")]
+        movies_items = [(tr("m_empty"), "VOD", BRAND_NAME, "")]
     if not ep_items:
-        ep_items = [("Seriale actualizate zilnic", "NOU", BRAND_NAME, "")]
+        ep_items = [(tr("e_empty"), tr("m_new"), BRAND_NAME, "")]
 
     m_img = render_poster_grid_png(
-        "ULTIMELE 10 FILME ADĂUGATE",
-        "Latest 10 Movies Added  •  Disponibile acum în secțiunea VOD",
-        movies_items, (250, 204, 21),
-        "Slide 2 / 3  •  Urmează: Ultimele 10 Episoade Seriale",
+        tr("m_title"), tr("m_sub"), movies_items, (250, 204, 21), tr("foot_2")
     )
     e_img = render_poster_grid_png(
-        "ULTIMELE 10 EPISOADE ADĂUGATE",
-        "Latest 10 Series Episodes Added  •  Disponibile în secțiunea Seriale",
-        ep_items, (168, 85, 247),
-        "Slide 3 / 3  •  Urmează: Informații Cont",
+        tr("e_title"), tr("e_sub"), ep_items, (168, 85, 247), tr("foot_3")
     )
     with _lock:
         _catalog_cache["ts"] = now
@@ -514,6 +707,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ok": True,
                 "port": PORT,
                 "brand_name": BRAND_NAME,
+                "language": LANG,
                 "slide_seconds": SLIDE_SEC,
                 "stream_url": f"module://{MOD_ID}/stream",
                 "content_events": ev_count,
@@ -672,5 +866,5 @@ if __name__ == "__main__":
     os.makedirs(POSTER_CACHE_DIR, exist_ok=True)
     os.makedirs(SHM_DIR, exist_ok=True)
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"OK Info Channel module listening on 127.0.0.1:{PORT}", flush=True)
+    print(f"OK Info Channel module listening on 127.0.0.1:{PORT} (lang={LANG})", flush=True)
     srv.serve_forever()

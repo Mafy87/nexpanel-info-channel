@@ -1,8 +1,8 @@
 {
   "id": "info_channel",
   "name": "OK Info Channel",
-  "version": "1.1.0",
-  "description": "Personalised Info Channel with custom TV announcements, Dashboard quick-publish widget, automatic catalog refresh on new content, account expiry card, and live 5x2 poster grids for Latest 10 Movies & Latest 10 Series Episodes.",
+  "version": "1.2.0",
+  "description": "Personalised Info Channel with custom TV announcements, Dashboard quick-publish widget, multi-language support (EN/RO/ES/DE/FR), automatic catalog refresh on new content, account expiry card, and live 5x2 poster grids for Latest 10 Movies & Latest 10 Series Episodes.",
   "author": {
     "nickname": "Mafy87",
     "url": "https://github.com/Mafy87/nexpanel-info-channel"
@@ -17,11 +17,13 @@
   ],
   "ui": {
     "widgets": [
-      { "label": "OK Info Channel — Anunț TV", "path": "/widget", "height": 230 }
+      { "label": "Info Channel — TV Announcement", "path": "/widget", "height": 230 }
     ]
   },
   "settings": [
-    { "key": "brand_name", "label": "Brand name", "type": "text", "default": "OK Reborn" },
+    { "key": "brand_name", "label": "Brand name", "type": "text", "default": "NexPanel TV" },
+    { "key": "language", "label": "Language (en / ro / es / de / fr)", "type": "text", "default": "en" },
+    { "key": "logo_url", "label": "Custom logo URL (optional PNG/JPG)", "type": "text", "default": "" },
     { "key": "slide_seconds", "label": "Seconds per slide", "type": "number", "default": 8 },
     { "key": "show_movies", "label": "Show Latest 10 Movies slide", "type": "toggle", "default": true },
     { "key": "show_episodes", "label": "Show Latest 10 Episodes slide", "type": "toggle", "default": true }

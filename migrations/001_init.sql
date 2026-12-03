@@ -11,8 +11,8 @@ CREATE TABLE IF NOT EXISTS mod_info_channel.announcements (
 
 INSERT INTO mod_info_channel.announcements(title, message, active, author)
 SELECT
-  'Bine ați venit pe OK Reborn!',
-  'Bucurați-vă de canale Live HD/FHD, filme noi 2026 și seriale actualizate zilnic.',
+  'Welcome to Info Channel!',
+  'Enjoy Live HD/FHD channels, latest movies and series updated daily.',
   true,
   'system'
 WHERE NOT EXISTS (SELECT 1 FROM mod_info_channel.announcements);
